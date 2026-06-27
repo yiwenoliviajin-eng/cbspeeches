@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cbspeech"
+version = "0.0.1"
+description = "An indicator factory for central bank communication: validated time series from the BIS speeches corpus."
+requires-python = ">=3.10"
+dependencies = [
+    "pandas",
+    "pyarrow",
+    "duckdb",
+    "requests",
+    "pyyaml",
+]
+
+[project.optional-dependencies]
+# Heavier phases — install only when you reach them, e.g. pip install -e ".[embed]"
+scrape = ["beautifulsoup4", "pymupdf"]      # freshness-scrape path (parked)
+sdmx   = ["gingado"]                         # WS_CBPOL / CISS validation correlates via load_SDMX_data
+embed  = ["sentence-transformers", "torch", "lancedb"]
+model  = ["transformers", "datasets", "accelerate", "scikit-learn"]
+label  = ["anthropic"]
+app    = ["dash", "plotly"]
+dev    = ["pytest", "ruff"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
