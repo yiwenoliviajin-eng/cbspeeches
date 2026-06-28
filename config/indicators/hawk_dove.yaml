@@ -1,0 +1,102 @@
+name: hawk_dove
+description: Monetary-policy stance (hawkish/dovish) per central bank, monthly.
+
+relevance:
+  method: classifier          # learned binary gate (relevant / irrelevant); keyword filter is cheap fallback
+  params:
+    fallback_keywords:
+      - inflation
+      - rate
+      - policy
+      - tightening
+      - accommodation
+      - employment
+      - outlook
+
+label_schema: [dovish, neutral, hawkish]
+# TDW (gtfintechlab/fomc_communication) HF label encoding: 0=dovish 1=hawkish 2=neutral.
+# Remap explicitly in train.py (TDW_LABEL_MAP); asserted in tests/test_modelling.py.
+# "irrelevant" is a 4th label used ONLY by the teacher labeller — it feeds the binary
+# relevance gate and is never a class in the 3-class stance head.
+
+labeller:
+  # Teacher model for the bounded cross-bank LLM-labelling step.
+  # Haiku is ruled out: it over-fires 'irrelevant' on non-Fed text (spike confirmed).
+  model: claude-sonnet-4-6
+  temperature: 0
+  prompt: prompts/hawk_dove_labelling.md
+  batch_size: 20
+  max_retries: 5
+  max_sample: 10000              # hard ceiling; projected spend ≲ $5 at sonnet-4-6 rates
+  stratify_by:
+    - group                     # institutions.GROUP rollup: euro-area NCBs pool under 'ECB',
+                                # standalone banks (FED, BOE, BOJ …) are their own group.
+                                # Sampling within each group cell still draws across the
+                                # individual NCBs inside it, so cross-NCB diversity is kept.
+    - year                      # each year × group cell gets proportional allocation
+    - length_bucket             # short / medium / long sentence terciles
+
+seed:
+  source: hf
+  id: gtfintechlab/fomc_communication   # Trillion Dollar Words — Fed-only anchor
+  splits:
+    train: train                        # used for training only
+    test: test                          # SEALED — reserved for validate.py benchmark only
+  note: >
+    WorldCentralBanks (gtfintechlab) is currently OUT of v1 training
+    (TDW + Sonnet only). Flagged as a future gold / validation source.
+
+embed:
+  model: all-MiniLM-L6-v2              # default; bge-small-en-v1.5 is the documented alternative
+  vector_store: lancedb                 # file-based; provenance joins on sentence_id
+  table: hawk_dove_sentences
+  # scope: V1_SCOPE — see cbspeech.institutions.V1_SCOPE; do not duplicate the bank list here
+  filter_lang: en                       # v1 uses English-tagged sentences only
+
+scorer:
+  backend: finetuned
+  model: distilroberta-base            # fine-tuned student; scores the full in-scope corpus
+  fallback:
+    backend: llm
+    # NOTE: this IS the same model as labeller.model above.
+    # The LLM path is the teacher-labelling step + contingency-scale scoring only.
+    # The fine-tuned student is the production scorer.
+    model: claude-sonnet-4-6
+    temperature: 0
+
+training:
+  backbone: distilroberta-base
+  stages:
+    - name: gate                        # binary: irrelevant (0) / relevant (1)
+      labels: [irrelevant, relevant]
+    - name: stance                      # 3-class: dovish / neutral / hawkish
+      labels: [dovish, neutral, hawkish]
+  dev_fraction: 0.15                    # held-out dev from combined training data (never TDW test)
+  max_epochs: 5
+  batch_size: 32
+  learning_rate: 2.0e-5
+  warmup_steps: 100
+  seed: 42
+  # NOTE on alternative: a single 4-class head {irrelevant, dovish, neutral, hawkish} is
+  # an alternative to the default two-stage design. It is NOT the default. The two-stage
+  # approach is preferred because Sonnet was chosen for relevance quality; the gate should
+  # be learned, not heuristic. Set FOUR_CLASS=true env var to activate (future extension).
+
+aggregation:
+  unit: bank_month
+  method: net_stance               # (hawkish - dovish) / relevant_sentences per bank-month
+  group_by: institutions.GROUP     # euro-area NCBs aggregate to "ECB"; consumed by aggregate.py
+
+validation:
+  correlate:
+    series: bis_policy_rates       # data.bis.org SDMX — does rising hawkishness precede hikes?
+    method: lead_lag
+  benchmark:
+    split: tdw_test                # match/beat published TDW numbers on the Fed slice
+
+paths:
+  embeddings: data/vectors/hawk_dove
+  labels: data/labels/hawk_dove
+  models: models/hawk_dove
+  scores: data/scores/hawk_dove.parquet
+  indicators: data/indicators/hawk_dove.parquet

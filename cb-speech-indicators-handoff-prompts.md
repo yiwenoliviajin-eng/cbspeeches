@@ -1,20 +1,8 @@
-# Handoff prompts: implementing the cb-speech-indicators stubs
+# Handoff prompts: cb-speech-indicators
 
-Date: 11 June 2026\
-Target model: Claude Sonnet (recommended) — see note below\
-Companion: use with `DESIGN.md`
+Companion: `DESIGN.md`.
 
-## Which model, and how to use these
-
-Recommended model is Sonnet for all three chunks: the files share a schema, and the modelling/SDK/Dash files are where a weaker model's errors cost more in debugging than they save per token. The trivial files (`cbs_dataset.py`, `aggregate.py`) can be downgraded to Haiku or hand-written if you want to economise.
-
-To use each prompt:
-
-- Open a fresh chat with the skeleton document (`DESIGN.md`) pasted in or attached, so the contracts are in context.
-- Paste the prompt below.
-- Save the files it returns. After Prompt 1, also save the `SCHEMA` block it emits — you paste that into Prompts 2 and 3.
-
-Run them in order; each chunk is independently testable via its Makefile target.
+The build prompts below are the ones actually run, via Claude Code, directly against the repo, in order. Each reads `DESIGN.md` and the frozen schema first, edits files in place, and runs its own tests/verification. Superseded drafts are kept in git history, not here.
 
 ## Prompt 1 — Data foundation (ingest + normalise)
 
@@ -39,56 +27,6 @@ Constraints: Python 3.11+, PEP 8, type hints, docstrings, defensive file I/O. Us
 
 Output: each file in its own fenced code block, the first line a comment giving its path. BEFORE the files, emit a fenced block titled SCHEMA giving the final column names and types of both tables — later prompts depend on this, so make it explicit and stable.
 ```
-
-## Prompt 2 — Representation + modelling (embed + label + train + score)
-
-```
-[Paste the SCHEMA block from the data-foundation step directly above this line.]
-
-You are implementing part of a Python project whose skeleton is in the document already in this conversation (DESIGN.md); read it first. The data layer is done and its table schema is pasted above — conform to it exactly, same column names.
-
-Implement these four files, the representation and modelling layer:
-
-- src/cbspeech/embed.py
-- src/cbspeech/label.py
-- src/cbspeech/train.py
-- src/cbspeech/score.py
-
-Requirements:
-
-- embed.py computes sentence embeddings with a small CPU-friendly model (all-MiniLM-L6-v2 or bge-small) via sentence-transformers, batched, written to a file-based vector store (LanceDB, or faiss-cpu) keyed to sentence ids from the schema. Runs on CPU.
-- label.py labels a stratified sample of sentences by calling the Anthropic API, using prompts/hawk_dove_labelling.md as the prompt, at temperature 0. The prompt returns a JSON array — parse it robustly (handle stray text and partial batches). Batch with retry/backoff; write to data/labels/. Use the current Anthropic Python SDK. Take the model id from the indicator YAML's scorer.fallback.model.
-- train.py fine-tunes the scorer model (distilroberta-base) for sentence classification on two sources combined: (a) the Trillion Dollar Words seed from Hugging Face (gtfintechlab/fomc_communication) and (b) the LLM-labelled cross-bank sample from label.py. IMPORTANT: the HF label order is 0=dovish, 1=hawkish, 2=neutral, whereas the YAML label_schema is [dovish, neutral, hawkish] — remap explicitly and add a test asserting the mapping is correct. Use a held-out split; report standard metrics. ALSO train and report a TF-IDF + logistic-regression baseline for comparison. Write the model to models/. Use a GPU when available (this is the Colab step) and fall back to CPU.
-- score.py loads the fine-tuned model, applies the relevance gate then stance classification over the full sentence table, and writes data/scores.parquet keyed to sentence ids.
-
-Read all configuration from config/indicators/hawk_dove.yaml; do not hard-code model names or paths the YAML specifies. Python 3.11+, PEP 8, type hints, docstrings. Output: each file in its own fenced code block, first line a path comment.
-```
-
-## Prompt 3 — Aggregation, validation, dashboard (aggregate + validate + dashboard)
-
-```
-[Paste the SCHEMA block, plus the columns of the scores table from the previous step, directly above this line.]
-
-You are implementing part of a Python project whose skeleton is in the document already in this conversation (DESIGN.md); read it first. Conform to the table schemas pasted above, same column names.
-
-Implement these three files, the aggregation / validation / delivery layer:
-
-- src/cbspeech/aggregate.py
-- src/cbspeech/validate.py
-- app/dashboard.py
-
-Requirements:
-
-- aggregate.py reads data/scores.parquet and produces the per-bank monthly series using the YAML's aggregation.method: net_stance = (hawkish - dovish) / relevant sentences per bank-month. Write data/indicators/hawk_dove.parquet.
-- validate.py does two things and writes a short report plus figures to reports/: (1) a lead-lag analysis of the stance series against central bank policy rates from the BIS Data Portal SDMX API at data.bis.org — correlations across a range of leads and lags, kept simple and clearly labelled; (2) a benchmark of the fine-tuned classifier on the TDW test split, reported against the dataset's published results. The exact SDMX dataflow/series ids for policy rates are NOT assumed known: isolate the fetch behind one function and mark the series id as a TODO to confirm against data.bis.org.
-- dashboard.py is a Dash app: plot the per-bank monthly stance series and implement provenance drill-down — clicking a point reveals the underlying sentences that drove that bank-month, joined from the scores table back to the sentence and speech tables. Use Plotly figures and clean Dash callbacks; serve on :8050. Do NOT use any browser storage (localStorage/sessionStorage).
-
-Read configuration from the indicator YAML. Python 3.11+, PEP 8, type hints, docstrings. Output: each file in its own fenced code block, first line a path comment.
-```
-
-## Notes
-
-The relevance gate referenced in `score.py` is trained as part of, or alongside, the stance classifier — if you want it as a separate fast keyword/embedding pre-filter for v1, say so to the model in Prompt 2 and it will split it out. Everything else follows the contracts in the skeleton document.
 
 ## Prompt 1b — Ingest fixes (institution extraction + structure-aware segmentation)
 

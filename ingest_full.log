@@ -1,0 +1,163 @@
+INFO Loading the full BIS archive (speeches.zip, ~120 MB; cached under data/raw/)
+INFO Downloading https://www.bis.org/speeches/speeches.zip -> data/raw/bis_speeches_all.zip
+INFO Extracting 'speeches.csv' from data/raw/bis_speeches_all.zip
+INFO Extracted 20365 rows from data/raw/bis_speeches_all.zip
+INFO Normalising 20365 raw speeches -> speeches/sentences parquet
+INFO Existing: 0 speeches, 0 sentences
+INFO Deduplication removed 48 duplicate speeches
+INFO 20317 new speeches to sentence-segment
+INFO Wrote 20317 rows -> data/speeches.parquet
+INFO Wrote 2315009 rows -> data/sentences.parquet
+
+speeches : 20,317 rows
+sentences: 2,315,009 rows
+
+Date range : 1996-09-10 00:00:00  ->  2027-07-09 00:00:00
+Speeches per year:
+ year    n
+ 1996   10
+ 1997  212
+ 1998  204
+ 1999  281
+ 2000  298
+ 2001  313
+ 2002  335
+ 2003  337
+ 2004  571
+ 2005  596
+ 2006  713
+ 2007  834
+ 2008  869
+ 2009  848
+ 2010  946
+ 2011  942
+ 2012  915
+ 2013 1001
+ 2014  933
+ 2015  866
+ 2016  910
+ 2017 1022
+ 2018  916
+ 2019 1009
+ 2020  707
+ 2021  669
+ 2022  761
+ 2023  741
+ 2024  816
+ 2025  741
+ 2027    1
+
+Speeches by institution_code:
+institution_code    n
+       (uncoded) 2871
+             ECB 2632
+             FED 2469
+             RBI  986
+      BUNDESBANK  905
+             BOE  783
+             BOJ  768
+             BOC  603
+             BNM  589
+             RBA  580
+             BSP  566
+        RIKSBANK  490
+             BDF  459
+             SNB  438
+             BDI  429
+            SARB  429
+             CBI  363
+             BDE  360
+             MAS  351
+          NORGES  322
+            BOAL  313
+             DNB  250
+             BOT  232
+            RBNZ  208
+          SUOMEN  201
+          BOG_GR  169
+           NBSRB  154
+            BCCH  148
+            PBOC  143
+             SBP  133
+            CBRT  121
+            DNNB  112
+             BOK  100
+            OENB   93
+             BDP   91
+             CNB   70
+             BNB   61
+             CBM   58
+             NBB   55
+             BCL   50
+             NBP   35
+        LIETUVOS   32
+              EP   23
+          CBC_CY   19
+             BSI   18
+             HNB   16
+              LB   11
+          NBS_SK    8
+  -> 2,871 uncoded (None or empty)
+
+Speeches by group (GROUP rollup):
+    group    n
+      ECB 6242
+(uncoded) 2871
+      FED 2469
+      RBI  986
+      BOE  783
+      BOJ  768
+      BOC  603
+      BNM  589
+      RBA  580
+      BSP  566
+ RIKSBANK  490
+      SNB  438
+     SARB  429
+      MAS  351
+   NORGES  322
+     BOAL  313
+      BOT  232
+     RBNZ  208
+    NBSRB  154
+     BCCH  148
+     PBOC  143
+      SBP  133
+     CBRT  121
+     DNNB  112
+      BOK  100
+      CNB   70
+      BNB   61
+      NBP   35
+
+In-scope speeches (V1_SCOPE): 11,793 / 20,317
+
+RETENTION check (kept sentence chars / raw_text chars):
+  5th-percentile retention ratio : 0.848
+  Speeches with ratio < 0.40     : 18
+  Speeches with 0 sentences      : 3  (target: 0)
+
+Segments dropped below MIN_SENTENCE_CHARS=20: 99,163/2,414,172 (4.1%)
+
+UNCODED RESIDUAL - top 20 affiliation fragments (for vocab expansion):
+raw_text
+Central Bank of Kenya                                       120
+Bank of Mauritius                                           118
+Bank of Zambia                                              107
+Central Bank of Barbados                                     96
+Bank of Israel                                               70
+Reserve Bank of Fiji                                         68
+Bank of Uganda                                               64
+Central Bank of Trinidad and Tobago                          48
+Central Bank of Sri Lanka                                    43
+Bank of Papua New Guinea                                     40
+Central Bank of Iceland                                      39
+Central Bank of Bahrain                                      38
+National Bank of Romania                                     38
+National Bank of the Republic of Macedonia                   35
+Bank of Russia                                               33
+Bank of Mexico                                               33
+Bank of Namibia                                              28
+Central Bank and Financial Services Authority of Ireland     25
+Bank Indonesia                                               24
+Monetary Authority of Macao                                  21
